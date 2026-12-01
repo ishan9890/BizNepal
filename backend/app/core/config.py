@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     postgres_user: str = "biznepal"
     postgres_password: str = ""
     postgres_db: str = "biznepal"
+    jwt_secret: str = ""
+    jwt_algorithm: str = "HS256"
+    access_token_minutes: int = 30
 
     @property
     def database_url(self) -> URL:

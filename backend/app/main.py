@@ -1,7 +1,7 @@
 """FastAPI application entry point."""
 from fastapi import FastAPI
 
-from app.api.v1 import health
+from app.api.v1 import auth, businesses, health, users
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -13,3 +13,6 @@ app = FastAPI(
 )
 
 app.include_router(health.router, prefix="/api/v1")
+app.include_router(auth.router, prefix="/api/v1")
+app.include_router(users.router, prefix="/api/v1")
+app.include_router(businesses.router, prefix="/api/v1")
