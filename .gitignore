@@ -1,0 +1,12 @@
+﻿.env
+data/
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+.next/
+mlruns/
+*.pkl
+*.joblib
+.pytest_cache/
+Thumbs.db
