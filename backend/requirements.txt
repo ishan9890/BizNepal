@@ -1,0 +1,11 @@
+# BizNepal AI backend (Phase 1A). After installing, run `pip freeze > requirements.lock.txt`
+# so your exact working versions are recorded.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0
+psycopg[binary]>=3.2
+pydantic>=2.7
+pydantic-settings>=2.3
+# test tools
+pytest>=8.0
+httpx>=0.27
