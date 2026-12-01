@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* Brand colours. Each becomes utilities: bg-forest, text-charcoal, border-line, ... */
+@theme {
+  --color-forest: #173d32;
+  --color-charcoal: #202923;
+  --color-ivory: #f7f6f0;
+  --color-sage: #dde8dc;
+  --color-terracotta: #c47755;
+  --color-grey: #777f79;
+  /* Darker tones for TEXT, because grey and terracotta are too light on ivory for small text */
+  --color-muted: #565f59;
+  --color-terracotta-deep: #a65a3a;
+  --color-line: #d9ddd3;
+
+  --radius-control: 6px;
+  --radius-card: 10px;
+}
+
+/* Fonts are loaded in layout.tsx and exposed as CSS variables. */
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-ivory font-sans text-charcoal antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading tracking-tight;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-forest;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
