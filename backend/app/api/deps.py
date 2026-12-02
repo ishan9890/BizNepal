@@ -1,10 +1,11 @@
 import uuid
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.security import InvalidToken, decode_access_token
 from app.models.business import Membership
@@ -22,13 +23,19 @@ def _unauthorized() -> HTTPException:
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: Session = Depends(get_db),
 ) -> User:
-    if credentials is None:
+    # An explicit Authorization header wins (API clients, tests); otherwise use the cookie.
+    if credentials is not None:
+        token: str | None = credentials.credentials
+    else:
+        token = request.cookies.get(get_settings().auth_cookie_name)
+    if not token:
         raise _unauthorized()
     try:
-        user_id = decode_access_token(credentials.credentials)
+        user_id = decode_access_token(token)
     except InvalidToken:
         raise _unauthorized()
     user = db.get(User, user_id)

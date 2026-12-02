@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 30
+    auth_cookie_name: str = "biznepal_session"
+    # Must be True in production (HTTPS). False lets the cookie work on http://localhost.
+    cookie_secure: bool = False
 
     @property
     def database_url(self) -> URL:
