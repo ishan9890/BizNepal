@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Container } from "@/components/ui/container";
+import { LogoutAllButton } from "@/features/auth/logout-all-button";
+import { VerifyBanner } from "@/features/auth/verify-banner";
 import { CreateBusinessForm } from "@/features/dashboard/create-business-form";
 import { ApiError } from "@/lib/api";
 import { getMe } from "@/services/auth";
@@ -28,7 +30,7 @@ export function DashboardHome() {
       } catch (error) {
         if (cancelled) return;
         if (error instanceof ApiError && error.status === 401) {
-          router.replace("/login"); // not logged in
+          router.replace("/login"); // not logged in, and the session could not be renewed
           return;
         }
         setState({ status: "error" });
@@ -69,6 +71,8 @@ export function DashboardHome() {
         <h1 className="text-3xl font-bold text-forest">Welcome, {firstName}</h1>
         <p className="mt-1 text-sm text-muted">{user.email}</p>
       </div>
+
+      {user.email_verified_at === null ? <VerifyBanner /> : null}
 
       <section aria-labelledby="businesses-heading">
         <h2 id="businesses-heading" className="text-lg font-bold text-forest">
@@ -111,6 +115,18 @@ export function DashboardHome() {
               )
             }
           />
+        </div>
+      </section>
+
+      <section aria-labelledby="security-heading">
+        <h2 id="security-heading" className="text-lg font-bold text-forest">
+          Security
+        </h2>
+        <p className="mt-1 max-w-md text-sm text-muted">
+          Ends every active login for your account on every device, including this one.
+        </p>
+        <div className="mt-4">
+          <LogoutAllButton />
         </div>
       </section>
     </Container>

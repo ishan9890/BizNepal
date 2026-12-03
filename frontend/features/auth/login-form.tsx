@@ -63,6 +63,11 @@ export function LoginForm() {
         autoComplete="current-password"
         error={errors.password}
       />
+      <p className="text-right text-sm">
+        <Link href="/forgot-password" className="font-medium text-forest underline">
+          Forgot password?
+        </Link>
+      </p>
 
       <Button type="submit" size="lg" className="w-full" disabled={submitting}>
         {submitting ? "Logging in..." : "Log in"}

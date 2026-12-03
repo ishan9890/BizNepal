@@ -5,6 +5,7 @@ import {
   validateLogin,
   validatePassword,
   validateRegistration,
+  validateReset,
 } from "@/lib/validation";
 
 describe("validateEmail", () => {
@@ -59,5 +60,14 @@ describe("validateBusinessName", () => {
   it("requires at least 2 characters after trimming", () => {
     expect(validateBusinessName(" a ")).not.toBeNull();
     expect(validateBusinessName("Himal Mart")).toBeNull();
+  });
+});
+describe("validateReset", () => {
+  it("accepts matching, long-enough passwords", () => {
+    expect(validateReset({ password: "a-long-password", confirm: "a-long-password" })).toEqual({});
+  });
+  it("flags a mismatch and a short password", () => {
+    expect(validateReset({ password: "a-long-password", confirm: "different-one" }).confirm).toBeDefined();
+    expect(validateReset({ password: "short", confirm: "short" }).password).toBeDefined();
   });
 });

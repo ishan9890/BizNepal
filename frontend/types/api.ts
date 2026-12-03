@@ -1,4 +1,9 @@
-export type User = { id: string; email: string; full_name: string };
+export type User = {
+  id: string;
+  email: string;
+  full_name: string;
+  email_verified_at: string | null;
+};
 
 export type Business = {
   id: string;

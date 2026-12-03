@@ -63,7 +63,8 @@ def test_token_signed_with_wrong_secret_is_rejected(client):
     forged = jwt.encode(
         {
             "sub": str(uuid.uuid4()),
-            "type": "access",
+            "type": "access",             
+            "sid": str(uuid.uuid4()),
             "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
         },
         "a-different-secret-" + "y" * 40,
@@ -81,6 +82,7 @@ def test_expired_token_is_rejected(client, monkeypatch):
         {
             "sub": str(uuid.uuid4()),
             "type": "access",
+            "sid": str(uuid.uuid4()),
             "exp": datetime.now(timezone.utc) - timedelta(minutes=1),
         },
         get_settings().jwt_secret,

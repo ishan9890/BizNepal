@@ -3,8 +3,10 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 
-# Must be set before the app is imported. Real OS env vars (or .env) take priority.
+# Must be set before the app is imported. Environment variables beat the .env file.
 os.environ.setdefault("JWT_SECRET", "test-only-secret-" + "x" * 40)
+os.environ["RATE_LIMITS_ENABLED"] = "true"  # tests must exercise the limiter
+os.environ["TRUST_PROXY_HEADERS"] = "false"
 
 import pytest
 from alembic import command
@@ -17,10 +19,29 @@ from sqlalchemy.orm import sessionmaker
 import app.models  # noqa: F401
 from app.core.config import get_settings
 from app.core.db import Base, get_db
+from app.core.ratelimit import limiter
 from app.main import app
+from app.services import mail_service
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 TEST_DB_NAME = "biznepal_test"
+
+
+@pytest.fixture(autouse=True)
+def outbox(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
+    """Capture emails instead of sending them. Tests inspect this list."""
+    sent: list[dict[str, str]] = []
+
+    def fake_send(to: str, subject: str, body: str) -> None:
+        sent.append({"to": to, "subject": subject, "body": body})
+
+    monkeypatch.setattr(mail_service, "send_email", fake_send)
+    return sent
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits() -> None:
+    limiter.reset()
 
 
 @pytest.fixture(scope="session")
@@ -61,4 +82,8 @@ def client(test_engine: Engine) -> Iterator[TestClient]:
 
     # Empty the tables after every test so tests cannot affect each other.
     with test_engine.begin() as conn:
-        conn.execute(text("TRUNCATE memberships, businesses, users CASCADE"))
+        conn.execute(
+            text(
+                "TRUNCATE email_tokens, sessions, memberships, businesses, users CASCADE"
+            )
+        )

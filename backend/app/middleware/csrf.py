@@ -14,16 +14,18 @@ CSRF_VALUE = "biznepal"
 async def csrf_guard(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
-    """Reject state-changing requests that rely on the session cookie but lack our custom header.
+    """Reject state-changing requests that rely on a session cookie but lack our custom header.
 
-    A malicious site can make a browser send our cookie, but it cannot add this custom
+    A malicious site can make a browser send our cookies, but it cannot add this custom
     header to a cross-origin request. Requests using an explicit Authorization header
     (API clients, tests) are not cookie-based and are not affected.
     """
-    uses_cookie_auth = (
-        get_settings().auth_cookie_name in request.cookies
-        and "authorization" not in request.headers
+    settings = get_settings()
+    has_session_cookie = (
+        settings.auth_cookie_name in request.cookies
+        or settings.refresh_cookie_name in request.cookies
     )
+    uses_cookie_auth = has_session_cookie and "authorization" not in request.headers
     if (
         request.method not in SAFE_METHODS
         and uses_cookie_auth

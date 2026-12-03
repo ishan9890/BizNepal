@@ -60,3 +60,10 @@ export function validateLogin(input: { email: string; password: string }) {
     password: input.password ? null : "Enter your password.",
   });
 }
+
+export function validateReset(input: { password: string; confirm: string }) {
+  return collect({
+    password: validatePassword(input.password),
+    confirm: input.confirm === input.password ? null : "The two passwords do not match.",
+  });
+}

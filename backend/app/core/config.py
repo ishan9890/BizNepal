@@ -26,10 +26,21 @@ class Settings(BaseSettings):
     postgres_db: str = "biznepal"
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
-    access_token_minutes: int = 30
+    access_token_minutes: int = 15
+    refresh_token_days: int = 14
     auth_cookie_name: str = "biznepal_session"
-    # Must be True in production (HTTPS). False lets the cookie work on http://localhost.
+    refresh_cookie_name: str = "biznepal_refresh"
+    # Must be True in production (HTTPS). False lets cookies work on http://localhost.
     cookie_secure: bool = False
+
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    mail_from: str = "BizNepal AI <no-reply@biznepal.local>"
+    frontend_url: str = "http://localhost:3000"
+
+    # Only enable behind a proxy you control: the client IP is then read from X-Forwarded-For.
+    trust_proxy_headers: bool = False
+    rate_limits_enabled: bool = True
 
     @property
     def database_url(self) -> URL:
