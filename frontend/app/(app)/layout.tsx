@@ -1,7 +1,6 @@
 import { Logo } from "@/components/marketing/logo";
 import { Container } from "@/components/ui/container";
-import { LogoutButton } from "/features/auth/logout-button";
-
+import { LogoutButton } from "@/features/auth/logout-button";
 export default function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <>
