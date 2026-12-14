@@ -567,3 +567,16 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([actorId, createdAt])
 }
+
+// -----------------------------------------------------------------------------
+// Security
+// -----------------------------------------------------------------------------
+
+/// Counts attempts per key ("login:ip:1.2.3.4") inside a time window.
+/// Stored in the database, not in memory, because on Vercel each request may run
+/// on a different server: an in-memory counter would reset all the time.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}
