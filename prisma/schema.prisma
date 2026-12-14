@@ -1,7 +1,17 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// =============================================================================
+// BizNepal Store database schema
+// =============================================================================
+// This file is the single source of truth for our database.
+// Each `model` becomes one PostgreSQL table, each field one column.
+// After changing it, run `npm run db:migrate` to create a migration.
+//
+// House rules used throughout:
+// - Money is stored as Int PAISA (Rs 1 = 100 paisa). Never Float.
+// - Every table has `id`, and most have `createdAt` / `updatedAt`.
+// - IDs are UUID v7: random enough to be unguessable, but ordered by time.
+// - Extra safety rules Prisma can't express (CHECK constraints) live in the
+//   first migration's SQL file. See docs/DATABASE.md.
+// =============================================================================
 
 generator client {
   provider = "prisma-client"
@@ -10,4 +20,550 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// -----------------------------------------------------------------------------
+// Enums: a column that may only hold one of a fixed list of values
+// -----------------------------------------------------------------------------
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum EmailTokenPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum ProductStatus {
+  DRAFT // being prepared, invisible to customers
+  ACTIVE // on sale
+  ARCHIVED // no longer sold, kept so old orders still make sense
+}
+
+enum OrderStatus {
+  PENDING // created, waiting for payment (online) or confirmation (COD)
+  CONFIRMED // paid online, or COD accepted by the shop
+  PROCESSING // being packed
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum ShippingMethod {
+  STANDARD // inside the valley 2-3 days, outside 4-7 days
+  EXPRESS // next day inside Kathmandu valley
+  PICKUP // collect from the shop, free
+}
+
+enum PaymentProvider {
+  CASH_ON_DELIVERY
+  KHALTI
+  ESEWA
+}
+
+enum PaymentStatus {
+  PENDING // started, not confirmed by the provider yet
+  PAID // confirmed by the provider's server (or cash received for COD)
+  FAILED
+  CANCELLED // the customer gave up on the payment page
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum ShipmentStatus {
+  PENDING
+  PACKED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  RETURNED
+}
+
+enum CouponType {
+  PERCENTAGE // value = percent, e.g. 10 means 10% off
+  FIXED // value = paisa off, e.g. 50000 means Rs 500 off
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NotificationType {
+  WELCOME
+  ORDER_PLACED
+  PAYMENT_RECEIVED
+  ORDER_STATUS
+  SHIPPING_UPDATE
+  REVIEW_MODERATED
+}
+
+// -----------------------------------------------------------------------------
+// Users, roles and authentication
+// -----------------------------------------------------------------------------
+
+/// A role groups permissions. Seeded with CUSTOMER and ADMIN.
+/// Users can never choose their own role: registration always assigns CUSTOMER.
+model Role {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  name        String   @unique // "CUSTOMER", "ADMIN"
+  description String?
+  users       User[]
+  createdAt   DateTime @default(now())
+}
+
+model User {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  email           String     @unique // always stored lowercase
+  passwordHash    String // Argon2id hash, never the password itself
+  name            String
+  phone           String?
+  status          UserStatus @default(ACTIVE)
+  emailVerifiedAt DateTime?
+  roleId          String     @db.Uuid
+  // Restrict: you cannot delete a role while users still have it.
+  role            Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  sessions      Session[]
+  emailTokens   EmailToken[]
+  addresses     Address[]
+  cart          Cart?
+  wishlist      Wishlist?
+  orders        Order[]
+  reviews       Review[]
+  couponUsages  CouponUsage[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([roleId])
+}
+
+/// One logged-in browser. The cookie holds a random token; we store only its hash,
+/// so a leaked database can't be used to log in. Deleting/revoking the row logs out.
+model Session {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tokenHash  String    @unique
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent  String?
+  ipAddress  String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  lastUsedAt DateTime  @default(now())
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// Single-use links sent by email (verify address, reset password). Hash only.
+model EmailToken {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  tokenHash String            @unique
+  purpose   EmailTokenPurpose
+  userId    String            @db.Uuid
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime          @default(now())
+
+  @@index([userId, purpose])
+}
+
+/// A saved delivery address, in Nepali format (province, district, municipality, ward).
+model Address {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  userId       String   @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label        String? // "Home", "Office"
+  fullName     String
+  phone        String
+  province     String
+  district     String
+  municipality String // city / municipality / rural municipality
+  ward         Int?
+  street       String // tole, street, house details
+  landmark     String?
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// -----------------------------------------------------------------------------
+// Catalogue: categories, products, images, variants, inventory
+// -----------------------------------------------------------------------------
+
+model Category {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  name        String
+  slug        String     @unique // used in URLs: /category/tea-and-coffee
+  description String?
+  imageUrl    String?
+  position    Int        @default(0) // display order
+  // Self-relation: a category may sit inside another ("Tea" inside "Food & Drink").
+  parentId    String?    @db.Uuid
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryTree")
+  products    Product[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([parentId])
+}
+
+/// What the customer thinks of as "the product". Prices and stock live on its variants.
+model Product {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  name        String
+  slug        String        @unique
+  description String
+  brand       String
+  status      ProductStatus @default(DRAFT)
+  isFeatured  Boolean       @default(false)
+  categoryId  String        @db.Uuid
+  // Restrict: move or archive products before deleting their category.
+  category    Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  // Denormalized numbers, recalculated by our services, so that sorting
+  // "by rating" or "by popularity" doesn't have to count rows every time.
+  averageRating Float @default(0) // 0 to 5
+  reviewCount   Int   @default(0)
+  soldCount     Int   @default(0)
+
+  images        ProductImage[]
+  variants      ProductVariant[]
+  reviews       Review[]
+  wishlistItems WishlistItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId, status])
+  @@index([status, createdAt])
+  @@index([brand])
+}
+
+model ProductImage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  productId String   @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  publicId  String? // Cloudinary's id, needed to delete the file later
+  alt       String
+  position  Int      @default(0) // 0 = main image
+  createdAt DateTime @default(now())
+
+  @@index([productId, position])
+}
+
+/// A buyable version of a product: "Pashmina shawl, Maroon". Every product has at
+/// least one variant, so the cart and orders only ever deal with variants.
+model ProductVariant {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  productId   String      @db.Uuid
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku         String      @unique // stock keeping unit, e.g. "TEA-ILAM-GOLD-100G"
+  name        String // "100 g", "Maroon / Large", or "Default"
+  size        String?
+  color       String?
+  price       Int // paisa: the normal price
+  salePrice   Int? // paisa: discounted price, must be lower than price
+  weightGrams Int?
+  isActive    Boolean     @default(true)
+  position    Int         @default(0)
+  inventory   Inventory?
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([productId])
+}
+
+/// Stock for one variant. Kept in its own table so stock changes (very frequent)
+/// don't touch the product rows, and so we can lock just this row during checkout.
+model Inventory {
+  id                String         @id @default(uuid(7)) @db.Uuid
+  variantId         String         @unique @db.Uuid
+  variant           ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity          Int            @default(0) // units on the shelf
+  reserved          Int            @default(0) // units in unpaid online orders
+  lowStockThreshold Int            @default(5)
+  updatedAt         DateTime       @updatedAt
+}
+
+// -----------------------------------------------------------------------------
+// Cart and wishlist (stored in the database, not the browser)
+// -----------------------------------------------------------------------------
+
+model Cart {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  userId    String     @unique @db.Uuid // one cart per user
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+/// Note: no price column. The cart always shows the CURRENT price from the variant,
+/// and checkout recalculates everything on the server.
+model CartItem {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  cartId    String         @db.Uuid
+  cart      Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variantId String         @db.Uuid
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity  Int
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([cartId, variantId]) // adding the same variant twice raises quantity instead
+}
+
+model Wishlist {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  userId    String         @unique @db.Uuid
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     WishlistItem[]
+  createdAt DateTime       @default(now())
+}
+
+model WishlistItem {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  wishlistId String   @db.Uuid
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  productId  String   @db.Uuid
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([wishlistId, productId])
+}
+
+// -----------------------------------------------------------------------------
+// Orders, payments, shipments
+// -----------------------------------------------------------------------------
+
+model Order {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  orderNumber String      @unique // human friendly: "BN-2026-000123"
+  userId      String      @db.Uuid
+  // Restrict: customers with orders are suspended, not deleted (accounting records).
+  user        User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  status      OrderStatus @default(PENDING)
+
+  // The checkout form sends a random key; a second submit with the same key
+  // finds this order instead of creating a duplicate.
+  idempotencyKey String @unique
+
+  // A COPY of the address at order time (a "snapshot"). If the customer later
+  // edits or deletes their address, this order still shows where it was sent.
+  shipFullName     String
+  shipPhone        String
+  shipProvince     String
+  shipDistrict     String
+  shipMunicipality String
+  shipWard         Int?
+  shipStreet       String
+  shipLandmark     String?
+  shippingMethod   ShippingMethod
+
+  // All in paisa, all calculated on the server.
+  subtotal      Int // sum of line totals
+  discountTotal Int @default(0) // coupon discount
+  shippingTotal Int @default(0)
+  taxTotal      Int @default(0) // VAT is included in Nepali shelf prices; kept for flexibility
+  grandTotal    Int // subtotal - discount + shipping + tax
+
+  couponId String? @db.Uuid
+  coupon   Coupon? @relation(fields: [couponId], references: [id], onDelete: SetNull)
+
+  customerNote String?
+  cancelledAt  DateTime?
+  cancelReason String?
+
+  items       OrderItem[]
+  payments    Payment[]
+  shipment    Shipment?
+  couponUsage CouponUsage?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// One line of an order. Name, SKU and price are copied in, so the order never
+/// changes when the product is later renamed, repriced or archived.
+model OrderItem {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  orderId     String          @db.Uuid
+  order       Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId   String?         @db.Uuid
+  variant     ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  productId   String          @db.Uuid // kept for "verified purchaser" checks on reviews
+  productName String
+  variantName String
+  sku         String
+  unitPrice   Int // paisa, the price actually charged per unit
+  quantity    Int
+  lineTotal   Int // unitPrice * quantity
+  review      Review?
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+/// One payment attempt. An order can have several (a failed Khalti try, then COD).
+model Payment {
+  id       String          @id @default(uuid(7)) @db.Uuid
+  orderId  String          @db.Uuid
+  order    Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider PaymentProvider
+  status   PaymentStatus   @default(PENDING)
+  amount   Int // paisa we asked the provider to collect
+
+  // The provider's own reference: Khalti `pidx`, eSewa `transaction_uuid`.
+  providerRef    String?
+  // The provider's final transaction id once paid.
+  transactionId  String?
+  // What the provider's verification API answered (for audits and disputes).
+  rawResponse    Json?
+  verifiedAt     DateTime?
+  refundedAmount Int       @default(0)
+  failureReason  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, providerRef]) // the same provider payment can't be recorded twice
+  @@index([orderId])
+}
+
+/// Every callback/webhook we receive, keyed by a unique event key.
+/// If the provider sends the same event twice, the second insert fails and we skip it.
+model PaymentEvent {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  provider  PaymentProvider
+  eventKey  String
+  payload   Json
+  createdAt DateTime        @default(now())
+
+  @@unique([provider, eventKey])
+}
+
+model Shipment {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  orderId        String         @unique @db.Uuid
+  order          Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status         ShipmentStatus @default(PENDING)
+  carrier        String? // e.g. "Pathao", "Nepal Can Move", "Shop delivery"
+  trackingNumber String?
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
+
+// -----------------------------------------------------------------------------
+// Coupons
+// -----------------------------------------------------------------------------
+
+model Coupon {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  code             String        @unique // stored UPPERCASE
+  description      String?
+  type             CouponType
+  value            Int // percent (1-100) or paisa, depending on type
+  maxDiscount      Int? // paisa cap for percentage coupons
+  minSubtotal      Int           @default(0) // paisa
+  startsAt         DateTime?
+  expiresAt        DateTime?
+  usageLimit       Int? // total uses allowed, null = unlimited
+  perCustomerLimit Int           @default(1)
+  usedCount        Int           @default(0)
+  isActive         Boolean       @default(true)
+  orders           Order[]
+  usages           CouponUsage[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+model CouponUsage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  couponId  String   @db.Uuid
+  coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId   String   @unique @db.Uuid // one coupon per order
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([couponId, userId])
+}
+
+// -----------------------------------------------------------------------------
+// Reviews, notifications, audit log
+// -----------------------------------------------------------------------------
+
+/// Only verified purchasers can review: every review points at the order line
+/// that proves the purchase, and each order line can be reviewed once.
+model Review {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  productId   String       @db.Uuid
+  product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId      String       @db.Uuid
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderItemId String       @unique @db.Uuid
+  orderItem   OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  rating      Int // 1 to 5 (enforced by a CHECK constraint)
+  title       String?
+  body        String
+  status      ReviewStatus @default(PENDING)
+  moderatedAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([userId, productId]) // one review per customer per product
+  @@index([productId, status])
+}
+
+model Notification {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  userId      String           @db.Uuid
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        NotificationType
+  title       String
+  body        String
+  link        String? // e.g. "/account/orders/BN-2026-000123"
+  readAt      DateTime?
+  emailSentAt DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@index([userId, readAt])
+}
+
+/// A permanent record of sensitive admin actions: who did what, to what, when.
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  actorId    String?  @db.Uuid
+  // SetNull: if the admin account is ever removed, the log entry stays.
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String // "product.update", "order.status_change", "user.role_change"
+  entityType String // "Product", "Order", "User"
+  entityId   String
+  metadata   Json? // before/after values
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
 }
