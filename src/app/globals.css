@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens: the brand colours carried over from BizNepal AI.
+ * Each one becomes Tailwind utilities, e.g. bg-forest, text-terracotta-deep, border-line.
+ * Change a colour here and the whole site updates.
+ */
+@theme {
+  --color-forest: #173d32;
+  --color-forest-soft: #24584a;
+  --color-charcoal: #202923;
+  --color-ivory: #f7f6f0;
+  --color-sage: #dde8dc;
+  --color-terracotta: #c47755;
+  /* Darker tones for small TEXT: the light ones fail contrast checks on ivory. */
+  --color-terracotta-deep: #a65a3a;
+  --color-muted: #565f59;
+  --color-line: #d9ddd3;
+
+  --radius-control: 8px;
+  --radius-card: 14px;
+}
+
+/* Fonts are loaded in layout.tsx and exposed as CSS variables. */
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-ivory font-sans text-charcoal antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading tracking-tight;
+  }
+  /* A visible focus ring for keyboard users (accessibility). */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-forest;
+  }
+}
