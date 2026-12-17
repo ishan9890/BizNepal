@@ -4,6 +4,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/db/prisma";
 import { generateToken, hashToken } from "@/lib/security/tokens";
 import { SESSION_COOKIE, SESSION_DAYS } from "./constants";
+import { io } from "next/cache";
 
 /**
  * DATABASE SESSIONS
@@ -53,6 +54,8 @@ export async function createSession(userId: string, info: { ip: string; userAgen
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
+    // We read the clock next, so this must run at request time, not ahead of time.
+  await io();
 
   const session = await prisma.session.findUnique({
     where: { tokenHash: hashToken(token) },
