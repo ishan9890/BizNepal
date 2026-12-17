@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Admin dashboard", robots: { index: f
 
 export default function AdminDashboardPage() {
   return (
-    <Suspense fallback={<p className="text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="text-stone">Loading…</p>}>
       <Dashboard />
     </Suspense>
   );
@@ -34,18 +34,18 @@ async function Dashboard() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <p className="text-sm text-muted">Signed in as {admin.email}</p>
+        <p className="text-sm text-stone">Signed in as {admin.email}</p>
         <h1 className="text-3xl font-extrabold text-forest">Dashboard</h1>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s) => (
           <Card key={s.label} className="p-5 sm:p-5">
-            <p className="text-sm text-muted">{s.label}</p>
+            <p className="text-sm text-stone">{s.label}</p>
             <p className="mt-1 font-heading text-3xl font-extrabold text-forest">{s.value}</p>
           </Card>
         ))}
       </div>
-      <p className="text-sm text-muted">The full admin dashboard is built in Lesson 10.</p>
+      <p className="text-sm text-stone">The full admin dashboard is built in Lesson 10.</p>
     </div>
   );
 }

@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
 
 const styles = {
-  success: { box: "border-forest/30 bg-sage text-forest", Icon: CircleCheck },
-  error: { box: "border-terracotta-deep/40 bg-[#f8e6de] text-terracotta-deep", Icon: CircleAlert },
-  info: { box: "border-line bg-white text-charcoal", Icon: Info },
+  success: { box: "border-forest/30 bg-mist text-forest", Icon: CircleCheck },
+  error: { box: "border-dhaka/40 bg-dhaka-soft text-dhaka", Icon: CircleAlert },
+  info: { box: "border-line bg-white text-ink", Icon: Info },
 };
 
 /** role="alert" / "status" makes screen readers announce the message when it appears. */

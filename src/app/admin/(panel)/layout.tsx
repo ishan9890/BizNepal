@@ -10,7 +10,7 @@ import { requireAdmin } from "@/lib/auth/guards";
  */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-ivory">
+    <div className="flex min-h-full flex-1 flex-col bg-snow">
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -21,7 +21,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-        <Suspense fallback={<p className="text-muted">Checking access…</p>}>
+        <Suspense fallback={<p className="text-stone">Checking access…</p>}>
           <AdminGate>{children}</AdminGate>
         </Suspense>
       </main>

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "My account" };
 export default function AccountPage({ searchParams }: PageProps<"/account">) {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-      <Suspense fallback={<p className="text-muted">Loading your account…</p>}>
+      <Suspense fallback={<p className="text-stone">Loading your account…</p>}>
         <AccountBody searchParams={searchParams} />
       </Suspense>
     </div>
@@ -29,7 +29,7 @@ async function AccountBody({ searchParams }: Pick<PageProps<"/account">, "search
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-muted">My account</p>
+          <p className="text-sm text-stone">My account</p>
           <h1 className="text-3xl font-extrabold text-forest">Namaste, {user.name.split(" ")[0]}</h1>
         </div>
         <LogoutButton />
@@ -54,7 +54,7 @@ async function AccountBody({ searchParams }: Pick<PageProps<"/account">, "search
 
       <Card aria-labelledby="security-heading">
         <h2 id="security-heading" className="text-lg font-bold text-forest">Security</h2>
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-2 text-sm text-stone">
           Lost a phone, or logged in on a shared computer? This ends every session, including this one.
         </p>
         <div className="mt-4">

@@ -6,13 +6,13 @@ const escape = (s: string) =>
 function layout(title: string, paragraphs: string[], button?: { label: string; url: string }) {
   const body = paragraphs.map((p) => `<p style="margin:0 0 16px">${p}</p>`).join("");
   const cta = button
-    ? `<p style="margin:24px 0"><a href="${escape(button.url)}" style="background:#173d32;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">${escape(button.label)}</a></p>`
+    ? `<p style="margin:24px 0"><a href="${escape(button.url)}" style="background:#163a2f;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">${escape(button.label)}</a></p>`
     : "";
-  return `<!doctype html><html><body style="margin:0;background:#f7f6f0;font-family:Arial,sans-serif;color:#202923">
+  return `<!doctype html><html><body style="margin:0;background:#fafbf8;font-family:Arial,sans-serif;color:#1b211e">
 <div style="max-width:520px;margin:0 auto;padding:32px 24px">
-<p style="font-weight:700;color:#173d32;font-size:18px;margin:0 0 24px">BizNepal Store</p>
+<p style="font-weight:700;color:#163a2f;font-size:18px;margin:0 0 24px">BizNepal Store</p>
 <h1 style="font-size:22px;margin:0 0 16px">${escape(title)}</h1>${body}${cta}
-<p style="font-size:12px;color:#565f59;margin-top:32px">If you didn't expect this email, you can ignore it.</p>
+<p style="font-size:12px;color:#5a625d;margin-top:32px">If you didn't expect this email, you can ignore it.</p>
 </div></body></html>`;
 }
 

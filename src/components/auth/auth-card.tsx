@@ -6,10 +6,10 @@ export function AuthCard({ title, subtitle, children, footer }: { title: string;
     <>
       <Card>
         <h1 className="text-2xl font-extrabold text-forest">{title}</h1>
-        {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-2 text-sm text-stone">{subtitle}</p>}
         <div className="mt-6">{children}</div>
       </Card>
-      {footer && <p className="mt-6 text-center text-sm text-muted">{footer}</p>}
+      {footer && <p className="mt-6 text-center text-sm text-stone">{footer}</p>}
     </>
   );
 }

@@ -19,7 +19,7 @@ export function FormField({ label, error, hint, id, name, className, ...input }:
   const hintId = `${fieldId}-hint`;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={fieldId} className="text-sm font-semibold text-charcoal">
+      <label htmlFor={fieldId} className="text-sm font-semibold text-ink">
         {label}
       </label>
       <input
@@ -28,19 +28,19 @@ export function FormField({ label, error, hint, id, name, className, ...input }:
         aria-invalid={error ? true : undefined}
         aria-describedby={[error && errorId, hint && hintId].filter(Boolean).join(" ") || undefined}
         className={cn(
-          "h-11 rounded-control border bg-white px-3 text-base text-charcoal placeholder:text-muted/70",
+          "h-11 rounded-control border bg-white px-3 text-base text-ink placeholder:text-stone/70",
           "focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20",
-          error ? "border-terracotta-deep" : "border-line",
+          error ? "border-dhaka" : "border-line",
         )}
         {...input}
       />
       {hint && !error && (
-        <p id={hintId} className="text-xs text-muted">
+        <p id={hintId} className="text-xs text-stone">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-sm text-terracotta-deep">
+        <p id={errorId} className="text-sm text-dhaka">
           {error}
         </p>
       )}
