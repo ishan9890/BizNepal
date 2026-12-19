@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import type { ProductCardData } from "@/lib/repositories/catalogue";
+import { cn } from "@/lib/utils/cn";
 import { discountPercent, Price } from "./price";
 import { ProductArt } from "./product-art";
 import { Rating } from "./rating";
@@ -47,9 +48,17 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
   );
 }
 
-export function ProductGrid({ products, priorityCount = 0 }: { products: ProductCardData[]; priorityCount?: number }) {
+export function ProductGrid({
+  products,
+  priorityCount = 0,
+  className,
+}: {
+  products: ProductCardData[];
+  priorityCount?: number;
+  className?: string;
+}) {
   return (
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4">
+    <ul className={cn("grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4", className)}>
       {products.map((p, i) => (
         <li key={p.slug}>
           <ProductCard product={p} priority={i < priorityCount} />

@@ -1,7 +1,10 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
+import { clampPage, pageCount } from "@/lib/utils/pagination";
+import { PAGE_SIZE, type ShopQuery } from "@/lib/validations/shop-query";
 import { cardInclude, toCardData } from "./card-data";
+import { productOrderBy, productWhere } from "./shop-filters";
 
 export type { ProductCardData } from "./card-data";
 
@@ -62,33 +65,43 @@ export async function getCategories() {
 }
 
 /**
- * The simple shop listing for Lesson 4: optional category and search text.
- * Lesson 5 adds price/brand/rating filters, sorting and pagination.
+ * One page of the shop: filters, sort and pagination all run in PostgreSQL.
+ * count() and findMany() share the same "where", so "Showing 13–24 of 34" always
+ * matches the products listed. The query object is the cache key: the same filters
+ * hit the cache, different filters get their own entry.
  */
-export async function listProducts({ category, q }: { category?: string; q?: string }) {
+export async function searchProducts(query: ShopQuery) {
   "use cache";
   cacheLife("minutes");
   cacheTag("catalogue");
-  const search = q?.trim().slice(0, 80);
+  const where = productWhere(query);
+  const total = await prisma.product.count({ where });
+  const page = clampPage(query.page, total, PAGE_SIZE);
   const rows = await prisma.product.findMany({
-    where: {
-      status: "ACTIVE",
-      ...(category ? { category: { slug: category } } : {}),
-      ...(search
-        ? {
-            OR: [
-              { name: { contains: search, mode: "insensitive" } },
-              { brand: { contains: search, mode: "insensitive" } },
-              { description: { contains: search, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    },
+    where,
     include: cardInclude,
-    orderBy: [{ isFeatured: "desc" }, { soldCount: "desc" }, { name: "asc" }],
-    take: 60,
+    orderBy: productOrderBy(query.sort),
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
   });
-  return rows.map(toCardData);
+  return { products: rows.map(toCardData), total, page, pageCount: pageCount(total, PAGE_SIZE) };
+}
+
+/**
+ * Brands to offer as filters, with how many products each has. Scoped to the current
+ * category and search, so a shopper in Tea never sees a brand that only makes shawls.
+ */
+export async function getBrandFacets(query: Pick<ShopQuery, "q" | "category">) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("catalogue");
+  const rows = await prisma.product.groupBy({
+    by: ["brand"],
+    where: productWhere({ ...query, brands: [] }),
+    _count: { _all: true },
+    orderBy: { brand: "asc" },
+  });
+  return rows.map((r) => ({ name: r.brand, count: r._count._all }));
 }
 
 /** One product with everything its page shows. Draft and archived products return null. */
