@@ -237,6 +237,9 @@ model Product {
   averageRating Float @default(0) // 0 to 5
   reviewCount   Int   @default(0)
   soldCount     Int   @default(0)
+  // Lowest price a customer pays today (sale price if any), across active variants.
+  // Stored here so the shop can filter and sort by price inside the database.
+  minPrice      Int   @default(0) // paisa
 
   images        ProductImage[]
   variants      ProductVariant[]
@@ -249,6 +252,7 @@ model Product {
   @@index([categoryId, status])
   @@index([status, createdAt])
   @@index([brand])
+  @@index([status, minPrice])
 }
 
 model ProductImage {

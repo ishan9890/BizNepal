@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { effectivePrice as effective } from "@/lib/utils/money";
 
 /**
  * CARD DATA: turns a product row from the database into the small object a product
@@ -32,7 +33,6 @@ type ProductWithCardData = Prisma.ProductGetPayload<{ include: typeof cardInclud
 
 /** Turns a database row into the small object a product card needs. Exported for tests. */
 export function toCardData(p: ProductWithCardData): ProductCardData {
-  const effective = (v: { price: number; salePrice: number | null }) => v.salePrice ?? v.price;
   const cheapest = [...p.variants].sort((a, b) => effective(a) - effective(b))[0];
   const available = (v: (typeof p.variants)[number]) =>
     Math.max(0, (v.inventory?.quantity ?? 0) - (v.inventory?.reserved ?? 0));

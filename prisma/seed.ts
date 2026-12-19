@@ -12,7 +12,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
-import { rupeesToPaisa } from "../src/lib/utils/money";
+import { lowestPrice, rupeesToPaisa } from "../src/lib/utils/money";
 import { CATEGORIES, PRODUCTS } from "./seed-data";
 
 if (process.env.NODE_ENV === "production") {
@@ -117,6 +117,9 @@ async function seedCatalogue() {
         name: p.name, slug, description: p.description, brand: p.brand,
         status: p.status ?? "ACTIVE", isFeatured: p.featured ?? false,
         categoryId: categoryIds.get(p.category)!,
+        minPrice: lowestPrice(
+          p.variants.map((v) => ({ price: rupeesToPaisa(v.price), salePrice: v.salePrice ? rupeesToPaisa(v.salePrice) : null })),
+        ),
         createdAt: daysAgo(60 - index), // spread out so "newest" sorting is meaningful
         images: {
           create: [{ url: `/images/placeholders/${p.category}.svg`, alt: p.name, position: 0 }],

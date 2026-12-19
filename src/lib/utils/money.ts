@@ -24,3 +24,13 @@ export function formatNPR(paisa: Paisa): string {
   if (!Number.isInteger(paisa)) throw new RangeError("Amount must be whole paisa");
   return formatter.format(paisa / 100);
 }
+
+/** What the customer pays for one variant today: the sale price when there is one. */
+export function effectivePrice(v: { price: Paisa; salePrice: Paisa | null }): Paisa {
+  return v.salePrice ?? v.price;
+}
+
+/** The cheapest effective price across variants, or 0 when there are none. Stored as Product.minPrice. */
+export function lowestPrice(variants: Array<{ price: Paisa; salePrice: Paisa | null }>): Paisa {
+  return variants.length ? Math.min(...variants.map(effectivePrice)) : 0;
+}
