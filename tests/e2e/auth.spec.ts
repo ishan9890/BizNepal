@@ -60,7 +60,7 @@ test("a customer can't open the admin area", async ({ page }) => {
   // The page streams, so the HTTP status is already sent; what matters is that
   // the admin content never renders and the "not found" page shows instead.
   await page.goto("/admin");
-  await expect(page.getByText("This page could not be found")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /couldn.t find that page/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toHaveCount(0);
 });
 

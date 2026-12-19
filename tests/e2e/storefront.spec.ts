@@ -43,8 +43,11 @@ test("the product page shows price, options and reviews", async ({ page }) => {
 
 for (const slug of ["cotton-kurta-suruwal-set", "shilajit-resin"]) {
   test(`hidden product "${slug}" is not shown to customers`, async ({ page }) => {
+    // The product page streams, so its 200 status is sent before notFound() runs.
+    // Next.js still adds noindex, so search engines drop the page.
     await page.goto(`/products/${slug}`);
-    await expect(page.getByText("This page could not be found")).toBeVisible();
+    await expect(page.locator('meta[name="robots"][content="noindex"]')).not.toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: /couldn.t find that page/ })).toBeVisible();
   });
 }
 
